@@ -1,0 +1,1865 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>YOKERO!</title>
+<style>
+:root {
+--bg: #0b0e17;
+--panel: rgba(18, 24, 38, 0.88);
+--panel-border: rgba(255, 255, 255, 0.08);
+--text: #f3f6fc;
+--muted: #8b96ad;
+--ng: #ff4757;
+--ng-bg: rgba(255, 71, 87, 0.14);
+--ng-border: rgba(255, 71, 87, 0.45);
+--safe: #2ee6a6;
+--accent: #38bdf8;
+--gold: #fbbf24;
+}
+
+* {
+box-sizing: border-box;
+margin: 0;
+padding: 0;
+-webkit-tap-highlight-color: transparent;
+user-select: none;
+}
+
+html, body {
+width: 100%;
+min-height: 100%;
+background: #06080f;
+color: var(--text);
+font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+overflow-x: hidden;
+}
+
+body {
+display: flex;
+flex-direction: column;
+align-items: center;
+}
+
+.app-shell {
+width: 100%;
+max-width: 440px;
+display: flex;
+flex-direction: column;
+align-items: center;
+}
+
+.game-wrapper {
+position: relative;
+width: 100%;
+height: 100svh;
+min-height: 580px;
+max-height: 860px;
+background: var(--bg);
+overflow: hidden;
+touch-action: none;
+box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+}
+
+canvas {
+display: block;
+width: 100%;
+height: 100%;
+}
+
+/* Top HUD */
+.hud {
+position: absolute;
+top: max(12px, env(safe-area-inset-top));
+left: 10px;
+right: 10px;
+display: flex;
+flex-direction: column;
+gap: 7px;
+pointer-events: none;
+z-index: 15;
+}
+
+.hud-top-row {
+display: flex;
+align-items: stretch;
+gap: 5px;
+width: 100%;
+}
+
+.stat-card {
+flex: 1 1 0;
+min-width: 0;
+background: var(--panel);
+border: 1px solid var(--panel-border);
+border-radius: 10px;
+padding: 6px 6px;
+backdrop-filter: blur(10px);
+display: flex;
+flex-direction: column;
+justify-content: center;
+}
+
+.stat-label {
+font-size: 8.5px;
+font-weight: 700;
+letter-spacing: 0.05em;
+color: var(--muted);
+line-height: 1.1;
+}
+
+.stat-value {
+font-size: 15px;
+font-weight: 800;
+font-variant-numeric: tabular-nums;
+margin-top: 2px;
+line-height: 1.1;
+white-space: nowrap;
+}
+
+.stat-card.combo-card {
+flex: 1.28 1 0;
+transition: border-color 0.2s ease;
+}
+
+.stat-card.combo-card.active {
+border-color: rgba(56, 189, 248, 0.45);
+}
+
+.stat-card.combo-card.fever {
+border-color: rgba(251, 191, 36, 0.65);
+}
+
+.stat-card.combo-card .stat-value {
+color: var(--accent);
+font-size: 13px;
+}
+
+.stat-card.combo-card.fever .stat-value {
+color: var(--gold);
+}
+
+@keyframes comboBreakShake {
+0%, 100% { transform: translateX(0); }
+25% { transform: translateX(-4px); }
+50% { transform: translateX(4px); }
+75% { transform: translateX(-2px); }
+}
+
+.combo-break {
+animation: comboBreakShake 0.28s ease;
+border-color: rgba(255, 71, 87, 0.55) !important;
+}
+
+.mute-btn {
+pointer-events: auto;
+touch-action: manipulation;
+position: relative;
+z-index: 30;
+flex: 0 0 38px;
+width: 38px;
+border-radius: 10px;
+background: var(--panel);
+border: 1px solid var(--panel-border);
+color: var(--text);
+display: flex;
+align-items: center;
+justify-content: center;
+cursor: pointer;
+backdrop-filter: blur(10px);
+font-size: 15px;
+}
+
+.mute-btn:active {
+transform: scale(0.94);
+}
+
+/* Energy Bar (Directly below top HUD row) */
+.energy-box {
+background: var(--panel);
+border: 1px solid var(--panel-border);
+border-radius: 10px;
+padding: 6px 10px;
+backdrop-filter: blur(10px);
+}
+
+.energy-header {
+display: flex;
+justify-content: space-between;
+align-items: center;
+font-size: 9.5px;
+font-weight: 700;
+letter-spacing: 0.06em;
+color: var(--muted);
+margin-bottom: 4px;
+}
+
+.energy-track {
+width: 100%;
+height: 6px;
+border-radius: 999px;
+background: rgba(255, 255, 255, 0.08);
+overflow: hidden;
+}
+
+.energy-fill {
+height: 100%;
+width: 100%;
+border-radius: 999px;
+background: linear-gradient(90deg, #38bdf8, #2ee6a6);
+transition: width 0.08s linear, background 0.2s ease;
+}
+
+.energy-fill.low {
+background: linear-gradient(90deg, #ff4757, #f97316);
+}
+
+/* NG Rule Panel (Directly below ENERGY bar) */
+.rule-panel {
+background: var(--ng-bg);
+border: 1px solid var(--ng-border);
+border-radius: 12px;
+padding: 8px 12px;
+backdrop-filter: blur(10px);
+display: flex;
+align-items: center;
+justify-content: center;
+gap: 9px;
+transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.rule-panel.pulse {
+transform: scale(1.03);
+box-shadow: 0 0 22px rgba(255, 71, 87, 0.45);
+background: rgba(255, 71, 87, 0.24);
+}
+
+.ng-badge {
+background: var(--ng);
+color: #fff;
+font-size: 10px;
+font-weight: 900;
+letter-spacing: 0.08em;
+padding: 3px 7px;
+border-radius: 6px;
+flex-shrink: 0;
+}
+
+.rule-lines {
+display: flex;
+flex-direction: column;
+align-items: flex-start;
+gap: 2px;
+}
+
+.rule-line {
+font-size: 14px;
+font-weight: 800;
+color: #fff;
+line-height: 1.25;
+}
+
+/* Center Wave Transition Card */
+.wave-banner {
+position: absolute;
+inset: 0;
+display: flex;
+align-items: center;
+justify-content: center;
+padding: 20px;
+pointer-events: none;
+z-index: 16;
+opacity: 0;
+transform: scale(0.94);
+transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.wave-banner.show {
+opacity: 1;
+transform: scale(1);
+}
+
+.wave-card {
+width: 100%;
+max-width: 325px;
+background: rgba(13, 18, 30, 0.94);
+border: 1.5px solid rgba(255, 71, 87, 0.65);
+border-radius: 18px;
+padding: 18px 18px 16px;
+text-align: center;
+box-shadow: 0 16px 44px rgba(0, 0, 0, 0.72), 0 0 28px rgba(255, 71, 87, 0.22);
+backdrop-filter: blur(12px);
+}
+
+.wave-tag {
+display: inline-block;
+font-size: 11px;
+font-weight: 900;
+letter-spacing: 0.12em;
+color: var(--accent);
+margin-bottom: 5px;
+}
+
+.wave-sub {
+font-size: 11px;
+font-weight: 800;
+letter-spacing: 0.08em;
+color: var(--ng);
+margin-bottom: 8px;
+}
+
+.wave-rules {
+display: flex;
+flex-direction: column;
+gap: 6px;
+margin-bottom: 12px;
+}
+
+.wave-rule-item {
+font-size: 18px;
+font-weight: 900;
+color: #ffffff;
+line-height: 1.3;
+}
+
+.wave-timer-track {
+width: 100%;
+height: 4px;
+border-radius: 999px;
+background: rgba(255, 255, 255, 0.12);
+overflow: hidden;
+}
+
+.wave-timer-fill {
+height: 100%;
+width: 100%;
+background: linear-gradient(90deg, var(--ng), var(--gold));
+border-radius: 999px;
+}
+
+/* Start & Result Overlays */
+.overlay {
+position: absolute;
+inset: 0;
+background: rgba(9, 12, 20, 0.84);
+backdrop-filter: blur(10px);
+display: flex;
+flex-direction: column;
+align-items: center;
+justify-content: center;
+padding: 20px 22px;
+text-align: center;
+z-index: 25;
+pointer-events: auto;
+touch-action: manipulation;
+transition: opacity 0.2s ease;
+overflow: hidden;
+}
+
+.overlay.hidden {
+opacity: 0;
+pointer-events: none;
+visibility: hidden;
+}
+
+.logo-title {
+font-size: 46px;
+font-weight: 900;
+letter-spacing: 0.06em;
+background: linear-gradient(135deg, #ffffff 15%, #38bdf8 65%, #2ee6a6 100%);
+-webkit-background-clip: text;
+-webkit-text-fill-color: transparent;
+margin-bottom: 8px;
+}
+
+.logo-sub {
+font-size: 13px;
+color: var(--muted);
+line-height: 1.6;
+margin-bottom: 24px;
+}
+
+.preview-legend {
+display: flex;
+gap: 12px;
+margin-bottom: 26px;
+width: 100%;
+max-width: 310px;
+}
+
+.legend-item {
+flex: 1;
+background: rgba(255, 255, 255, 0.04);
+border: 1px solid rgba(255, 255, 255, 0.08);
+border-radius: 14px;
+padding: 12px 10px;
+}
+
+.legend-badge {
+display: inline-block;
+font-size: 10px;
+font-weight: 900;
+padding: 2px 8px;
+border-radius: 999px;
+margin-bottom: 6px;
+}
+
+.legend-badge.ng {
+background: rgba(255, 71, 87, 0.2);
+color: #ff6b84;
+}
+
+.legend-badge.safe {
+background: rgba(46, 230, 166, 0.18);
+color: #4ef2b8;
+}
+
+.legend-text {
+font-size: 12px;
+font-weight: 700;
+color: var(--text);
+}
+
+.primary-btn {
+position: relative;
+z-index: 30;
+pointer-events: auto;
+touch-action: manipulation;
+width: 100%;
+max-width: 260px;
+padding: 15px 24px;
+border: none;
+border-radius: 14px;
+background: linear-gradient(135deg, #38bdf8, #2ee6a6);
+color: #061019;
+font-size: 16px;
+font-weight: 900;
+letter-spacing: 0.08em;
+cursor: pointer;
+box-shadow: 0 10px 28px rgba(46, 230, 166, 0.3);
+transition: transform 0.12s ease;
+}
+
+.primary-btn:active {
+transform: scale(0.96);
+}
+
+.result-title {
+position: relative;
+z-index: 26;
+font-size: 28px;
+font-weight: 900;
+letter-spacing: 0.06em;
+margin-bottom: 10px;
+}
+
+/* Explicit Game Over Reason Card */
+.reason-box {
+position: relative;
+z-index: 26;
+width: 100%;
+max-width: 310px;
+background: rgba(255, 71, 87, 0.14);
+border: 1px solid rgba(255, 71, 87, 0.42);
+border-radius: 12px;
+padding: 9px 12px;
+margin-bottom: 12px;
+display: flex;
+flex-direction: column;
+align-items: center;
+gap: 3px;
+}
+
+.reason-box.energy-out {
+background: rgba(249, 115, 22, 0.15);
+border-color: rgba(249, 115, 22, 0.45);
+}
+
+.reason-main {
+font-size: 13px;
+font-weight: 900;
+color: #ff7b89;
+}
+
+.reason-box.energy-out .reason-main {
+color: #fb923c;
+}
+
+.reason-detail {
+font-size: 11.5px;
+font-weight: 700;
+color: #f3f6fc;
+}
+
+/* New Best Celebration Badge & Animations */
+@keyframes bestPopIn {
+0% { transform: scale(0.45) translateY(8px); opacity: 0; }
+65% { transform: scale(1.12) translateY(-2px); opacity: 1; }
+100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+@keyframes bestScoreBounce {
+0%, 100% { transform: scale(1); }
+35% { transform: scale(1.22); }
+65% { transform: scale(0.96); }
+}
+
+.new-best-badge {
+position: relative;
+z-index: 26;
+display: inline-flex;
+align-items: center;
+gap: 5px;
+background: linear-gradient(135deg, rgba(251, 191, 36, 0.28), rgba(245, 158, 11, 0.2));
+border: 1.5px solid rgba(251, 191, 36, 0.85);
+color: #fde047;
+font-size: 12px;
+font-weight: 900;
+letter-spacing: 0.08em;
+padding: 5px 14px;
+border-radius: 999px;
+margin-bottom: 12px;
+box-shadow: 0 0 20px rgba(251, 191, 36, 0.35);
+animation: bestPopIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.new-best-badge.hidden {
+display: none;
+}
+
+.result-grid {
+position: relative;
+z-index: 26;
+display: grid;
+grid-template-columns: repeat(2, 1fr);
+gap: 8px;
+width: 100%;
+max-width: 310px;
+margin-bottom: 16px;
+}
+
+.result-box {
+background: rgba(255, 255, 255, 0.05);
+border: 1px solid rgba(255, 255, 255, 0.08);
+border-radius: 12px;
+padding: 10px 8px;
+transition: border-color 0.25s ease, background 0.25s ease;
+}
+
+.result-box.best-highlight {
+border-color: rgba(251, 191, 36, 0.65);
+background: rgba(251, 191, 36, 0.1);
+}
+
+.result-box-label {
+font-size: 10px;
+font-weight: 700;
+color: var(--muted);
+}
+
+.result-box-val {
+font-size: 18px;
+font-weight: 900;
+margin-top: 3px;
+}
+
+.result-box.best-highlight .result-box-val {
+color: #fde047;
+animation: bestScoreBounce 0.65s ease 0.1s both;
+}
+
+/* Confetti Layer inside Result Overlay */
+.confetti-layer {
+position: absolute;
+inset: 0;
+pointer-events: none;
+overflow: hidden;
+z-index: 25;
+}
+
+@keyframes confettiFall {
+0% {
+transform: translate3d(0, -16px, 0) rotate(0deg);
+opacity: 1;
+}
+80% {
+opacity: 1;
+}
+100% {
+transform: translate3d(var(--dx, 0px), 520px, 0) rotate(var(--rot, 540deg));
+opacity: 0;
+}
+}
+
+.confetti-piece {
+position: absolute;
+top: -10px;
+border-radius: 2px;
+animation: confettiFall var(--dur, 1.8s) cubic-bezier(0.25, 0.46, 0.45, 0.94) var(--delay, 0s) forwards;
+}
+
+/* SNS Share Grid (2x2 for X, LINE, Instagram/Native Share, Copy) */
+.share-grid {
+position: relative;
+z-index: 30;
+pointer-events: auto;
+display: grid;
+grid-template-columns: repeat(2, 1fr);
+gap: 7px;
+width: 100%;
+max-width: 310px;
+margin-top: 10px;
+}
+
+.share-btn {
+pointer-events: auto;
+touch-action: manipulation;
+padding: 10px 8px;
+border-radius: 12px;
+border: 1px solid rgba(255, 255, 255, 0.14);
+background: rgba(255, 255, 255, 0.07);
+color: var(--text);
+font-size: 11.5px;
+font-weight: 800;
+text-decoration: none;
+cursor: pointer;
+display: flex;
+align-items: center;
+justify-content: center;
+gap: 4px;
+white-space: nowrap;
+transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.share-btn.x-btn {
+background: rgba(15, 20, 25, 0.92);
+border-color: rgba(255, 255, 255, 0.24);
+}
+
+.share-btn.line-btn {
+background: #06c755;
+border-color: rgba(6, 199, 85, 0.6);
+color: #ffffff;
+}
+
+.share-btn.insta-btn {
+background: linear-gradient(135deg, rgba(131, 58, 180, 0.35), rgba(253, 29, 29, 0.32), rgba(252, 176, 69, 0.32));
+border-color: rgba(244, 114, 182, 0.5);
+color: #ffffff;
+}
+
+.share-btn:active {
+transform: scale(0.96);
+}
+
+.share-toast {
+position: relative;
+z-index: 26;
+margin-top: 8px;
+min-height: 18px;
+font-size: 11px;
+font-weight: 700;
+color: var(--safe);
+opacity: 0;
+transition: opacity 0.2s ease;
+}
+
+.share-toast.show {
+opacity: 1;
+}
+
+/* Bottom Guide */
+.guide-section {
+width: 100%;
+padding: 22px 18px 36px;
+background: #090c14;
+border-top: 1px solid rgba(255, 255, 255, 0.07);
+color: var(--muted);
+font-size: 13px;
+line-height: 1.65;
+}
+
+.guide-section h2 {
+font-size: 15px;
+font-weight: 800;
+color: var(--text);
+margin-bottom: 10px;
+}
+
+.guide-list {
+list-style: none;
+display: flex;
+flex-direction: column;
+gap: 8px;
+}
+
+.guide-list li {
+background: rgba(255, 255, 255, 0.03);
+border: 1px solid rgba(255, 255, 255, 0.06);
+border-radius: 10px;
+padding: 10px 12px;
+}
+
+.guide-list strong {
+color: var(--text);
+}
+</style>
+</head>
+<body>
+<div class="app-shell">
+<div class="game-wrapper" id="gameWrapper">
+<canvas id="gameCanvas"></canvas>
+
+<!-- HUD -->
+<div class="hud">
+<div class="hud-top-row">
+<div class="stat-card">
+<div class="stat-label">SCORE</div>
+<div class="stat-value" id="scoreVal">0</div>
+</div>
+<div class="stat-card">
+<div class="stat-label">WAVE</div>
+<div class="stat-value" id="waveVal">1</div>
+</div>
+<div class="stat-card">
+<div class="stat-label">BEST</div>
+<div class="stat-value" id="bestVal">0</div>
+</div>
+<div class="stat-card combo-card" id="comboCard">
+<div class="stat-label">COMBO</div>
+<div class="stat-value" id="comboVal">x1.00 (0)</div>
+</div>
+<button class="mute-btn" id="muteBtn" type="button" aria-label="サウンド切替">🔊</button>
+</div>
+
+<!-- Energy Bar -->
+<div class="energy-box" id="energy-box">
+<div class="energy-header">
+<span>ENERGY</span>
+<span id="energyPct">100%</span>
+</div>
+<div class="energy-track">
+<div class="energy-fill" id="energyFill"></div>
+</div>
+</div>
+
+<!-- NG Rule Panel -->
+<div class="rule-panel" id="rule-panel">
+<span class="ng-badge">NG</span>
+<div class="rule-lines" id="ruleLines">
+<div class="rule-line">青い図形は避けろ</div>
+</div>
+</div>
+</div>
+
+<!-- Wave Transition Center Card -->
+<div class="wave-banner" id="waveBanner">
+<div class="wave-card">
+<div class="wave-tag" id="waveBannerTitle">WAVE 1</div>
+<div class="wave-sub">NEW NG RULE</div>
+<div class="wave-rules" id="waveBannerRules"></div>
+<div class="wave-timer-track">
+<div class="wave-timer-fill" id="waveTimerFill"></div>
+</div>
+</div>
+</div>
+
+<!-- Start Overlay -->
+<div class="overlay" id="startOverlay">
+<div class="logo-title">YOKERO!</div>
+<p class="logo-sub">NG条件に当てはまる図形だけを避け、<br>SAFE図形を集めてエネルギーを繋げ！</p>
+<div class="preview-legend">
+<div class="legend-item">
+<span class="legend-badge ng">NG図形</span>
+<div class="legend-text">触れると即終了</div>
+</div>
+<div class="legend-item">
+<span class="legend-badge safe">SAFE図形</span>
+<div class="legend-text">スコア＆回復</div>
+</div>
+</div>
+<button class="primary-btn" id="startBtn" type="button">START</button>
+</div>
+
+<!-- Result Overlay -->
+<div class="overlay hidden" id="resultOverlay">
+<div class="confetti-layer" id="confettiLayer"></div>
+<div class="result-title">GAME OVER</div>
+<div class="reason-box" id="reasonBox">
+<div class="reason-main" id="reasonMain">NG図形に接触！</div>
+<div class="reason-detail" id="reasonDetail">「青い図形は避けろ」に接触</div>
+</div>
+<div class="new-best-badge hidden" id="newBestBadge">★ NEW BEST RECORD! ★</div>
+<div class="result-grid">
+<div class="result-box" id="resScoreBox">
+<div class="result-box-label">SCORE</div>
+<div class="result-box-val" id="resScore">0</div>
+</div>
+<div class="result-box">
+<div class="result-box-label">WAVE</div>
+<div class="result-box-val" id="resWave">1</div>
+</div>
+<div class="result-box">
+<div class="result-box-label">MAX COMBO</div>
+<div class="result-box-val" id="resCombo">0</div>
+</div>
+<div class="result-box" id="resBestBox">
+<div class="result-box-label">BEST</div>
+<div class="result-box-val" id="resBest">0</div>
+</div>
+</div>
+<button class="primary-btn" id="retryBtn" type="button">RETRY</button>
+<div class="share-grid">
+<a class="share-btn x-btn" id="shareXBtn" href="https://twitter.com/intent/tweet" target="_blank" rel="noopener noreferrer">𝕏 で共有</a>
+<a class="share-btn line-btn" id="shareLineBtn" href="https://line.me/R/msg/text/" target="_blank" rel="noopener noreferrer">LINEで送る</a>
+<button class="share-btn insta-btn" id="shareInstaBtn" type="button">その他 / Insta</button>
+<button class="share-btn" id="shareCopyBtn" type="button">結果をコピー</button>
+</div>
+<div class="share-toast" id="shareToast" aria-live="polite"></div>
+</div>
+</div>
+
+<section class="guide-section">
+<h2>遊び方・ご案内</h2>
+<ul class="guide-list">
+<li><strong>左右スライド操作：</strong>画面下部のスペースに指を置いて左右に動かすと、自機がスムーズに追従します。</li>
+<li><strong>NG回避 &amp; SAFE回収：</strong>上の赤いパネルに表示された「NG条件」に当てはまる図形は即アウト。それ以外のSAFE図形を拾うとスコア加算＆エネルギーが回復します。</li>
+<li><strong>WAVE 3からの2条件ルール：</strong>WAVE 3以降は「色・形・大きさ」から2つの禁止ルールが同時に出題されます。切り替わり時の2秒停止表示で確認しましょう。</li>
+</ul>
+</section>
+</div>
+
+<script>
+(() => {
+const wrapper = document.getElementById('gameWrapper');
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+const scoreVal = document.getElementById('scoreVal');
+const waveVal = document.getElementById('waveVal');
+const bestVal = document.getElementById('bestVal');
+const comboCard = document.getElementById('comboCard');
+const comboVal = document.getElementById('comboVal');
+const muteBtn = document.getElementById('muteBtn');
+const energyPct = document.getElementById('energyPct');
+const energyFill = document.getElementById('energyFill');
+const rulePanel = document.getElementById('rule-panel');
+const ruleLines = document.getElementById('ruleLines');
+
+const waveBanner = document.getElementById('waveBanner');
+const waveBannerTitle = document.getElementById('waveBannerTitle');
+const waveBannerRules = document.getElementById('waveBannerRules');
+const waveTimerFill = document.getElementById('waveTimerFill');
+
+const startOverlay = document.getElementById('startOverlay');
+const resultOverlay = document.getElementById('resultOverlay');
+const confettiLayer = document.getElementById('confettiLayer');
+const reasonBox = document.getElementById('reasonBox');
+const reasonMain = document.getElementById('reasonMain');
+const reasonDetail = document.getElementById('reasonDetail');
+const newBestBadge = document.getElementById('newBestBadge');
+const resScoreBox = document.getElementById('resScoreBox');
+const resBestBox = document.getElementById('resBestBox');
+const resScore = document.getElementById('resScore');
+const resWave = document.getElementById('resWave');
+const resCombo = document.getElementById('resCombo');
+const resBest = document.getElementById('resBest');
+const startBtn = document.getElementById('startBtn');
+const retryBtn = document.getElementById('retryBtn');
+const shareXBtn = document.getElementById('shareXBtn');
+const shareLineBtn = document.getElementById('shareLineBtn');
+const shareInstaBtn = document.getElementById('shareInstaBtn');
+const shareCopyBtn = document.getElementById('shareCopyBtn');
+const shareToast = document.getElementById('shareToast');
+
+let toastTimer = null;
+function showShareToast(msg) {
+shareToast.textContent = msg;
+shareToast.classList.add('show');
+if (toastTimer) clearTimeout(toastTimer);
+toastTimer = setTimeout(() => {
+shareToast.classList.remove('show');
+}, 2600);
+}
+
+// Helper to attach reliable mobile + desktop button handlers without double-firing
+function bindButtonTap(el, handler) {
+let lastTrigger = 0;
+const trigger = (e) => {
+e.stopPropagation();
+const now = performance.now();
+if (now - lastTrigger < 220) return;
+lastTrigger = now;
+handler(e);
+};
+el.addEventListener('pointerup', trigger);
+el.addEventListener('click', trigger);
+}
+
+// --- Audio Engine (Warm, Low-Pass Filtered Dopamine Synth) ---
+let audioCtx = null;
+let muted = false;
+
+function ensureAudio() {
+try {
+if (!audioCtx) {
+const AC = window.AudioContext || window.webkitAudioContext;
+if (AC) audioCtx = new AC();
+}
+if (audioCtx && audioCtx.state === 'suspended') {
+audioCtx.resume();
+}
+} catch {}
+}
+
+bindButtonTap(muteBtn, () => {
+muted = !muted;
+muteBtn.textContent = muted ? '🔇' : '🔊';
+if (!muted) {
+ensureAudio();
+playTone(523.25, 0.12, 'sine', 0.12, 0);
+}
+});
+
+function playTone(freq, duration, type = 'sine', gainPeak = 0.15, delay = 0, slideTo = null) {
+if (muted) return;
+ensureAudio();
+if (!audioCtx) return;
+
+try {
+const now = audioCtx.currentTime + delay;
+const osc = audioCtx.createOscillator();
+const filter = audioCtx.createBiquadFilter();
+const gain = audioCtx.createGain();
+
+osc.type = type;
+osc.frequency.setValueAtTime(freq, now);
+if (slideTo) {
+osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+}
+
+filter.type = 'lowpass';
+filter.frequency.setValueAtTime(1850, now);
+
+gain.gain.setValueAtTime(0.0001, now);
+gain.gain.linearRampToValueAtTime(gainPeak, now + 0.015);
+gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+osc.connect(filter);
+filter.connect(gain);
+gain.connect(audioCtx.destination);
+
+osc.start(now);
+osc.stop(now + duration + 0.02);
+} catch {}
+}
+
+function playStartSound() {
+playTone(110, 0.22, 'sine', 0.22, 0, 55);
+const notes = [392.0, 493.88, 587.33, 739.99, 783.99];
+notes.forEach((f, i) => {
+playTone(f, 0.24, 'triangle', 0.11, i * 0.045);
+playTone(f * 2, 0.18, 'sine', 0.04, i * 0.045);
+});
+}
+
+function playSafeSound(comboCount) {
+const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
+const idx = Math.min(comboCount - 1, scale.length - 1);
+const base = scale[Math.max(0, idx)];
+
+playTone(130.81, 0.14, 'sine', 0.18, 0, 65);
+playTone(base, 0.22, 'sine', 0.16, 0);
+playTone(base * 1.5, 0.24, 'triangle', 0.07, 0.035);
+if (comboCount >= 5) {
+playTone(base * 2, 0.26, 'sine', 0.05, 0.06);
+}
+}
+
+function playWaveSound() {
+const chord = [523.25, 659.25, 783.99, 1046.5];
+chord.forEach((f, i) => {
+playTone(f, 0.34, 'sine', 0.11, i * 0.05);
+playTone(f, 0.3, 'triangle', 0.05, i * 0.05);
+});
+}
+
+function playHitSound() {
+playTone(150, 0.32, 'triangle', 0.24, 0, 46);
+playTone(110, 0.36, 'sine', 0.26, 0.02, 38);
+}
+
+// Celebratory Fanfare Chord for New Best Record
+function playNewBestSound() {
+// Warm sub-bass lift + ascending Fmaj9 -> Cmaj9 celebratory arpeggio
+playTone(130.81, 0.45, 'sine', 0.22, 0.08, 196.0);
+const fanfare = [
+{ f: 523.25, d: 0.08, dur: 0.35 },
+{ f: 659.25, d: 0.15, dur: 0.35 },
+{ f: 783.99, d: 0.22, dur: 0.38 },
+{ f: 1046.50, d: 0.30, dur: 0.65 },
+{ f: 1318.51, d: 0.36, dur: 0.72 }
+];
+fanfare.forEach(n => {
+playTone(n.f, n.dur, 'triangle', 0.13, n.d);
+playTone(n.f * 0.5, n.dur, 'sine', 0.09, n.d);
+playTone(n.f * 1.5, n.dur * 0.85, 'sine', 0.045, n.d + 0.02);
+});
+}
+
+// --- Confetti Celebration for New Best Record ---
+function triggerBestConfetti() {
+confettiLayer.innerHTML = '';
+const colors = ['#fbbf24', '#fde047', '#38bdf8', '#2ee6a6', '#f472b6', '#ffffff'];
+const count = 34;
+for (let i = 0; i < count; i++) {
+const piece = document.createElement('div');
+piece.className = 'confetti-piece';
+const w = 6 + Math.random() * 5;
+const h = 8 + Math.random() * 6;
+piece.style.width = `${w}px`;
+piece.style.height = `${h}px`;
+piece.style.left = `${4 + Math.random() * 92}%`;
+piece.style.background = colors[i % colors.length];
+piece.style.setProperty('--dx', `${(Math.random() - 0.5) * 140}px`);
+piece.style.setProperty('--rot', `${(Math.random() > 0.5 ? 1 : -1) * (360 + Math.random() * 360)}deg`);
+piece.style.setProperty('--dur', `${1.5 + Math.random() * 0.9}s`);
+piece.style.setProperty('--delay', `${Math.random() * 0.35}s`);
+confettiLayer.appendChild(piece);
+}
+}
+
+// --- Game Constants & State ---
+let W = 390;
+let H = 760;
+let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+function resize() {
+const rect = wrapper.getBoundingClientRect();
+W = rect.width;
+H = rect.height;
+dpr = Math.min(window.devicePixelRatio || 1, 2);
+canvas.width = Math.round(W * dpr);
+canvas.height = Math.round(H * dpr);
+ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+if (player.x === 0) player.x = W / 2;
+player.x = Math.max(28, Math.min(W - 28, player.x));
+player.y = H - 125;
+}
+
+// 3 Colors, 3 Upright Shapes (Zero Rotation), 2 Sizes
+const COLORS = [
+{ id: 'red', label: '赤色の図形は避けろ', hex: '#ff4757', glow: 'rgba(255, 71, 87, 0.45)' },
+{ id: 'blue', label: '青い図形は避けろ', hex: '#3b82f6', glow: 'rgba(59, 130, 246, 0.45)' },
+{ id: 'yellow', label: '黄色い図形は避けろ', hex: '#facc15', glow: 'rgba(250, 204, 21, 0.45)' }
+];
+
+const SHAPES = [
+{ id: 'circle', label: '丸い図形は避けろ' },
+{ id: 'square', label: '四角い図形は避けろ' },
+{ id: 'triangle', label: '三角の図形は避けろ' }
+];
+
+const SIZES = [
+{ id: 'large', label: '大きい図形は避けろ', radius: 28 },
+{ id: 'small', label: '小さい図形は避けろ', radius: 15 }
+];
+
+let bestScore = 0;
+try {
+bestScore = Number(localStorage.getItem('yokero_best_v1') || 0);
+} catch {}
+bestVal.textContent = bestScore.toLocaleString();
+
+let state = 'start'; // 'start' | 'playing' | 'hitstop' | 'gameover'
+let score = 0;
+let wave = 1;
+let combo = 0;
+let maxCombo = 0;
+let energy = 100;
+let waveProgress = 0;
+let waveTarget = 6;
+
+let activeRules = [];
+let freezeTimer = 0;
+const FREEZE_DURATION = 2.0;
+let gameOverTimestamp = 0;
+
+// Hitstop & Screen Shake State (NG Collision)
+let hitstopTimer = 0;
+const HITSTOP_DURATION = 0.24;
+let shakeTimer = 0;
+const SHAKE_DURATION = 0.24;
+let pendingReason = { type: 'ng', detail: '' };
+
+let items = [];
+let particles = [];
+let floatingTexts = [];
+let rings = [];
+
+let spawnTimer = 0;
+let lastSpawnX = -1;
+let safeStreakSinceNg = 0;
+let animClock = 0;
+
+const player = {
+x: 0,
+y: 635,
+r: 16,
+targetX: 0
+};
+
+function getFallSpeed(w) {
+return Math.min(365, 185 + (w - 1) * 18);
+}
+
+function pickRulesForWave(w, prevRules) {
+const categories = ['color', 'shape', 'size'];
+const poolByCat = {
+color: COLORS.map(c => ({ category: 'color', id: c.id, label: c.label })),
+shape: SHAPES.map(s => ({ category: 'shape', id: s.id, label: s.label })),
+size: SIZES.map(sz => ({ category: 'size', id: sz.id, label: sz.label }))
+};
+
+const count = w >= 3 ? 2 : 1;
+let candidate = [];
+for (let attempt = 0; attempt < 20; attempt++) {
+const shuffledCats = [...categories].sort(() => Math.random() - 0.5).slice(0, count);
+candidate = shuffledCats.map(cat => {
+const list = poolByCat[cat];
+return list[Math.floor(Math.random() * list.length)];
+});
+const prevSig = prevRules.map(r => r.id).sort().join('+');
+const nextSig = candidate.map(r => r.id).sort().join('+');
+if (prevSig !== nextSig) break;
+}
+return candidate;
+}
+
+function renderRulesUI(rules) {
+ruleLines.innerHTML = '';
+rules.forEach(r => {
+const div = document.createElement('div');
+div.className = 'rule-line';
+div.textContent = r.label;
+ruleLines.appendChild(div);
+});
+rulePanel.classList.remove('pulse');
+void rulePanel.offsetWidth;
+rulePanel.classList.add('pulse');
+}
+
+function showWaveFreeze(w, rules) {
+freezeTimer = FREEZE_DURATION;
+items = [];
+spawnTimer = 0.15;
+
+waveBannerTitle.textContent = `WAVE ${w}`;
+waveBannerRules.innerHTML = '';
+rules.forEach(r => {
+const div = document.createElement('div');
+div.className = 'wave-rule-item';
+div.textContent = r.label;
+waveBannerRules.appendChild(div);
+});
+waveTimerFill.style.width = '100%';
+waveBanner.classList.add('show');
+}
+
+function getMatchedNgRules(item) {
+return activeRules.filter(rule => {
+if (rule.category === 'color') return item.color.id === rule.id;
+if (rule.category === 'shape') return item.shape.id === rule.id;
+if (rule.category === 'size') return item.size.id === rule.id;
+return false;
+});
+}
+
+function isItemNG(item) {
+return getMatchedNgRules(item).length > 0;
+}
+
+function spawnItem() {
+const wantSafe = safeStreakSinceNg < 2 ? Math.random() < 0.62 : Math.random() < 0.35;
+let chosen = null;
+
+for (let i = 0; i < 30; i++) {
+const color = COLORS[Math.floor(Math.random() * COLORS.length)];
+const shape = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+const size = SIZES[Math.floor(Math.random() * SIZES.length)];
+const test = { color, shape, size };
+const ng = isItemNG(test);
+if ((wantSafe && !ng) || (!wantSafe && ng)) {
+chosen = { ...test, isNg: ng };
+break;
+}
+}
+
+if (!chosen) {
+const color = COLORS[Math.floor(Math.random() * COLORS.length)];
+const shape = SHAPES[Math.floor(Math.random() * SHAPES.length)];
+const size = SIZES[Math.floor(Math.random() * SIZES.length)];
+chosen = { color, shape, size, isNg: isItemNG({ color, shape, size }) };
+}
+
+if (chosen.isNg) {
+safeStreakSinceNg = 0;
+} else {
+safeStreakSinceNg++;
+}
+
+const margin = 36;
+let x = margin + Math.random() * (W - margin * 2);
+if (lastSpawnX >= 0 && Math.abs(x - lastSpawnX) < 56) {
+x = x < W / 2 ? Math.min(W - margin, x + 90) : Math.max(margin, x - 90);
+}
+lastSpawnX = x;
+
+items.push({
+x,
+y: -36,
+r: chosen.size.radius,
+color: chosen.color,
+shape: chosen.shape,
+size: chosen.size,
+isNg: chosen.isNg
+});
+}
+
+function updateComboHUD(broke = false) {
+const mult = 1 + Math.min(combo, 20) * 0.1;
+comboVal.textContent = `x${mult.toFixed(2)} (${combo})`;
+comboCard.classList.toggle('active', combo > 0);
+comboCard.classList.toggle('fever', combo >= 5);
+
+if (broke) {
+comboCard.classList.remove('combo-break');
+void comboCard.offsetWidth;
+comboCard.classList.add('combo-break');
+}
+}
+
+function addParticles(x, y, colorHex, count = 14) {
+for (let i = 0; i < count; i++) {
+const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+const spd = 70 + Math.random() * 170;
+particles.push({
+x,
+y,
+vx: Math.cos(ang) * spd,
+vy: Math.sin(ang) * spd,
+r: 2.5 + Math.random() * 3,
+color: colorHex,
+life: 0.45 + Math.random() * 0.25,
+maxLife: 0.7
+});
+}
+}
+
+function addFloatingText(x, y, text, color = '#2ee6a6') {
+floatingTexts.push({
+x,
+y,
+text,
+color,
+life: 0.75,
+maxLife: 0.75
+});
+}
+
+function startGame() {
+ensureAudio();
+playStartSound();
+
+score = 0;
+wave = 1;
+combo = 0;
+maxCombo = 0;
+energy = 100;
+waveProgress = 0;
+waveTarget = 6;
+items = [];
+particles = [];
+floatingTexts = [];
+rings = [];
+safeStreakSinceNg = 0;
+hitstopTimer = 0;
+shakeTimer = 0;
+
+player.x = W / 2;
+player.targetX = W / 2;
+player.y = H - 125;
+
+activeRules = pickRulesForWave(1, []);
+renderRulesUI(activeRules);
+updateComboHUD(false);
+
+scoreVal.textContent = '0';
+waveVal.textContent = '1';
+energyPct.textContent = '100%';
+energyFill.style.width = '100%';
+energyFill.classList.remove('low');
+
+confettiLayer.innerHTML = '';
+resScoreBox.classList.remove('best-highlight');
+resBestBox.classList.remove('best-highlight');
+newBestBadge.classList.add('hidden');
+shareCopyBtn.textContent = '結果をコピー';
+shareToast.classList.remove('show');
+startOverlay.classList.add('hidden');
+resultOverlay.classList.add('hidden');
+
+state = 'playing';
+showWaveFreeze(1, activeRules);
+}
+
+function triggerNgHitstop(hitItem) {
+state = 'hitstop';
+hitstopTimer = HITSTOP_DURATION;
+shakeTimer = SHAKE_DURATION;
+waveBanner.classList.remove('show');
+playHitSound();
+
+const matched = getMatchedNgRules(hitItem);
+const ruleText = matched.map(r => `「${r.label}」`).join('・');
+pendingReason = {
+type: 'ng',
+detail: ruleText ? `${ruleText}に接触` : '禁止図形に接触'
+};
+
+addParticles(hitItem.x, hitItem.y, '#ff4757', 20);
+rings.push({
+x: hitItem.x,
+y: hitItem.y,
+r: hitItem.r * 0.6,
+maxR: hitItem.r + 44,
+color: '#ff4757',
+life: HITSTOP_DURATION,
+maxLife: HITSTOP_DURATION
+});
+}
+
+// --- SNS, Instagram & LINE Sharing ---
+function getShareUrl() {
+const href = window.location.href || '';
+return href.startsWith('http') ? href : 'https://yokero.game';
+}
+
+function buildShareText() {
+return `『YOKERO!』で SCORE ${score.toLocaleString()}（WAVE ${wave} / MAX COMBO ${maxCombo}）を達成！ #YOKERO`;
+}
+
+function copyShareTextToClipboard(fullText) {
+if (navigator.clipboard && navigator.clipboard.writeText) {
+navigator.clipboard.writeText(fullText).catch(() => {});
+} else {
+const ta = document.createElement('textarea');
+ta.value = fullText;
+ta.style.position = 'fixed';
+ta.style.opacity = '0';
+document.body.appendChild(ta);
+ta.focus();
+ta.select();
+try {
+document.execCommand('copy');
+} catch {}
+document.body.removeChild(ta);
+}
+}
+
+function updateShareLinks() {
+const text = buildShareText();
+const url = getShareUrl();
+shareXBtn.href = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
+shareLineBtn.href = `https://line.me/R/msg/text/?${encodeURIComponent(`${text}\n${url}`)}`;
+}
+
+function finishGameOver(reason = pendingReason) {
+state = 'gameover';
+gameOverTimestamp = performance.now();
+waveBanner.classList.remove('show');
+
+if (reason.type === 'energy') {
+playHitSound();
+reasonBox.classList.add('energy-out');
+reasonMain.textContent = 'エネルギー切れ！';
+reasonDetail.textContent = 'SAFE図形を拾ってエネルギーを回復しよう';
+} else {
+reasonBox.classList.remove('energy-out');
+reasonMain.textContent = 'NG図形に接触！';
+reasonDetail.textContent = reason.detail;
+}
+
+const isNewBest = score > 0 && score > bestScore;
+if (isNewBest) {
+bestScore = score;
+try {
+localStorage.setItem('yokero_best_v1', String(bestScore));
+} catch {}
+bestVal.textContent = bestScore.toLocaleString();
+}
+
+resScore.textContent = score.toLocaleString();
+resWave.textContent = String(wave);
+resCombo.textContent = String(maxCombo);
+resBest.textContent = bestScore.toLocaleString();
+
+resScoreBox.classList.remove('best-highlight');
+resBestBox.classList.remove('best-highlight');
+confettiLayer.innerHTML = '';
+
+if (isNewBest) {
+newBestBadge.classList.remove('hidden');
+void resScoreBox.offsetWidth;
+resScoreBox.classList.add('best-highlight');
+resBestBox.classList.add('best-highlight');
+playNewBestSound();
+triggerBestConfetti();
+} else {
+newBestBadge.classList.add('hidden');
+}
+
+updateShareLinks();
+resultOverlay.classList.remove('hidden');
+}
+
+shareXBtn.addEventListener('click', (e) => {
+e.stopPropagation();
+updateShareLinks();
+const w = window.open(shareXBtn.href, '_blank', 'noopener,noreferrer');
+if (w) e.preventDefault();
+});
+
+shareLineBtn.addEventListener('click', (e) => {
+e.stopPropagation();
+updateShareLinks();
+const w = window.open(shareLineBtn.href, '_blank', 'noopener,noreferrer');
+if (w) e.preventDefault();
+});
+
+// Native OS Share Sheet (Instagram DM / Stories / Messages / Discord, etc.) with clipboard fallback
+bindButtonTap(shareInstaBtn, async () => {
+const shareText = buildShareText();
+const shareUrl = getShareUrl();
+const fullText = `${shareText}\n${shareUrl}`;
+
+if (navigator.share) {
+try {
+await navigator.share({
+title: 'YOKERO!',
+text: shareText,
+url: shareUrl
+});
+return;
+} catch (err) {
+if (err && err.name === 'AbortError') return;
+}
+}
+
+copyShareTextToClipboard(fullText);
+showShareToast('コピーしました！インスタ等に貼り付けて送れます');
+});
+
+bindButtonTap(shareCopyBtn, async () => {
+const fullText = `${buildShareText()}\n${getShareUrl()}`;
+if (navigator.clipboard && navigator.clipboard.writeText) {
+try {
+await navigator.clipboard.writeText(fullText);
+} catch {
+copyShareTextToClipboard(fullText);
+}
+} else {
+copyShareTextToClipboard(fullText);
+}
+shareCopyBtn.textContent = 'コピーしました！';
+showShareToast('クリップボードにコピーしました');
+setTimeout(() => {
+shareCopyBtn.textContent = '結果をコピー';
+}, 2000);
+});
+
+// --- Controls ---
+let dragging = false;
+let dragOffsetX = 0;
+
+function onPointerDown(e) {
+if (state !== 'playing') return;
+if (e.target && e.target.closest('button, a')) return;
+ensureAudio();
+const rect = wrapper.getBoundingClientRect();
+const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+const localX = clientX - rect.left;
+dragging = true;
+dragOffsetX = player.targetX - localX;
+}
+
+function onPointerMove(e) {
+if (!dragging || state !== 'playing') return;
+const rect = wrapper.getBoundingClientRect();
+const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+const localX = clientX - rect.left;
+player.targetX = Math.max(26, Math.min(W - 26, localX + dragOffsetX));
+}
+
+function onPointerUp() {
+dragging = false;
+}
+
+wrapper.addEventListener('pointerdown', onPointerDown);
+window.addEventListener('pointermove', onPointerMove);
+window.addEventListener('pointerup', onPointerUp);
+
+bindButtonTap(startBtn, () => {
+startGame();
+});
+
+bindButtonTap(retryBtn, () => {
+if (performance.now() - gameOverTimestamp < 350) return;
+startGame();
+});
+
+// --- Main Loop ---
+let lastTime = performance.now();
+
+function update(dt) {
+animClock += dt;
+
+if (shakeTimer > 0) {
+shakeTimer = Math.max(0, shakeTimer - dt);
+}
+
+for (let i = particles.length - 1; i >= 0; i--) {
+const p = particles[i];
+p.x += p.vx * dt;
+p.y += p.vy * dt;
+p.vx *= 0.94;
+p.vy *= 0.94;
+p.life -= dt;
+if (p.life <= 0) particles.splice(i, 1);
+}
+
+for (let i = floatingTexts.length - 1; i >= 0; i--) {
+const ft = floatingTexts[i];
+ft.y -= 42 * dt;
+ft.life -= dt;
+if (ft.life <= 0) floatingTexts.splice(i, 1);
+}
+
+for (let i = rings.length - 1; i >= 0; i--) {
+const rg = rings[i];
+rg.life -= dt;
+if (rg.life <= 0) rings.splice(i, 1);
+}
+
+// Hitstop freeze before Game Over screen
+if (state === 'hitstop') {
+hitstopTimer -= dt;
+if (hitstopTimer <= 0) {
+finishGameOver(pendingReason);
+}
+return;
+}
+
+if (state !== 'playing') return;
+
+player.x += (player.targetX - player.x) * Math.min(1, dt * 24);
+player.y = H - 125;
+
+if (freezeTimer > 0) {
+freezeTimer = Math.max(0, freezeTimer - dt);
+waveTimerFill.style.width = `${(freezeTimer / FREEZE_DURATION) * 100}%`;
+if (freezeTimer === 0) {
+waveBanner.classList.remove('show');
+}
+return;
+}
+
+const drainRate = Math.min(11.5, 6.2 + (wave - 1) * 0.45);
+energy = Math.max(0, energy - drainRate * dt);
+energyPct.textContent = `${Math.ceil(energy)}%`;
+energyFill.style.width = `${energy}%`;
+energyFill.classList.toggle('low', energy <= 28);
+
+if (energy <= 0) {
+finishGameOver({ type: 'energy', detail: '' });
+return;
+}
+
+const spawnInterval = Math.max(0.36, 0.72 - (wave - 1) * 0.035);
+spawnTimer -= dt;
+if (spawnTimer <= 0) {
+spawnItem();
+spawnTimer = spawnInterval;
+}
+
+const speed = getFallSpeed(wave);
+
+for (let i = items.length - 1; i >= 0; i--) {
+const it = items[i];
+it.y += speed * dt;
+
+const dx = it.x - player.x;
+const dy = it.y - player.y;
+const hitDist = it.r + player.r - 2;
+
+if (dx * dx + dy * dy <= hitDist * hitDist) {
+if (it.isNg) {
+triggerNgHitstop(it);
+return;
+} else {
+combo++;
+if (combo > maxCombo) maxCombo = combo;
+const mult = 1 + Math.min(combo, 20) * 0.1;
+const gained = Math.round(100 * mult);
+score += gained;
+scoreVal.textContent = score.toLocaleString();
+
+const recover = Math.min(16, 11 + Math.min(combo, 10) * 0.4);
+energy = Math.min(100, energy + recover);
+
+playSafeSound(combo);
+updateComboHUD(false);
+addParticles(it.x, it.y, it.color.hex, 12);
+addFloatingText(player.x, player.y - 26, `+${gained}`, combo >= 10 ? '#fbbf24' : '#2ee6a6');
+rings.push({
+x: player.x,
+y: player.y,
+r: player.r,
+maxR: 44,
+color: '#2ee6a6',
+life: 0.28,
+maxLife: 0.28
+});
+
+items.splice(i, 1);
+waveProgress++;
+
+if (waveProgress >= waveTarget) {
+wave++;
+waveProgress = 0;
+waveTarget = Math.min(12, 6 + Math.floor(wave * 0.8));
+waveVal.textContent = String(wave);
+energy = 100;
+energyPct.textContent = '100%';
+energyFill.style.width = '100%';
+energyFill.classList.remove('low');
+
+activeRules = pickRulesForWave(wave, activeRules);
+renderRulesUI(activeRules);
+playWaveSound();
+showWaveFreeze(wave, activeRules);
+return;
+}
+continue;
+}
+}
+
+if (it.y - it.r > H + 10) {
+if (!it.isNg && combo > 0) {
+combo = 0;
+updateComboHUD(true);
+}
+items.splice(i, 1);
+}
+}
+}
+
+// Upright, non-rotating shapes only (Circle, Axis-Aligned Square, Upright Triangle)
+function drawShape(it) {
+ctx.save();
+ctx.translate(it.x, it.y);
+
+ctx.shadowColor = it.color.glow;
+ctx.shadowBlur = 16;
+ctx.fillStyle = it.color.hex;
+ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+ctx.lineWidth = 2;
+
+if (it.shape.id === 'circle') {
+ctx.beginPath();
+ctx.arc(0, 0, it.r, 0, Math.PI * 2);
+ctx.fill();
+ctx.stroke();
+} else if (it.shape.id === 'square') {
+const side = it.r * 1.72;
+ctx.beginPath();
+ctx.roundRect(-side / 2, -side / 2, side, side, 6);
+ctx.fill();
+ctx.stroke();
+} else {
+// Upright equilateral triangle
+const r = it.r * 1.2;
+ctx.beginPath();
+ctx.moveTo(0, -r);
+ctx.lineTo(r * Math.cos(Math.PI / 6), r * Math.sin(Math.PI / 6));
+ctx.lineTo(-r * Math.cos(Math.PI / 6), r * Math.sin(Math.PI / 6));
+ctx.closePath();
+ctx.fill();
+ctx.stroke();
+}
+
+ctx.restore();
+}
+
+function getPlayerComboPalette(currentCombo) {
+if (currentCombo >= 30) {
+return ['#ef4444', '#f97316', '#eab308', '#22c55e', '#06b6d4', '#3b82f6', '#a855f7'];
+}
+const baseColors = ['#38bdf8', '#34d399', '#facc15', '#fb923c', '#f472b6', '#a78bfa'];
+const tier = Math.min(6, Math.floor(currentCombo / 5) + 1);
+return baseColors.slice(0, tier);
+}
+
+function drawPlayer() {
+const palette = getPlayerComboPalette(combo);
+const count = palette.length;
+const isRainbow = combo >= 30;
+const baseAngle = isRainbow ? animClock * 1.4 : -Math.PI / 2;
+
+ctx.save();
+ctx.translate(player.x, player.y);
+
+// Clean segmented outer ring without glow/bloom
+const outerR = player.r - 2.2;
+const ringWidth = 4.4;
+if (count === 1) {
+ctx.strokeStyle = palette[0];
+ctx.lineWidth = ringWidth;
+ctx.beginPath();
+ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+ctx.stroke();
+} else {
+const step = (Math.PI * 2) / count;
+for (let i = 0; i < count; i++) {
+const startA = baseAngle + i * step;
+const endA = startA + step + 0.03;
+ctx.strokeStyle = palette[i];
+ctx.lineWidth = ringWidth;
+ctx.beginPath();
+ctx.arc(0, 0, outerR, startA, endA);
+ctx.stroke();
+}
+}
+
+// Inner core divided into matching color segments (or smooth rainbow gradient at 30+)
+const coreR = player.r * 0.48;
+if (count === 1) {
+ctx.fillStyle = palette[0];
+ctx.beginPath();
+ctx.arc(0, 0, coreR, 0, Math.PI * 2);
+ctx.fill();
+} else if (isRainbow && typeof ctx.createConicGradient === 'function') {
+const grad = ctx.createConicGradient(baseAngle, 0, 0);
+for (let i = 0; i < count; i++) {
+grad.addColorStop(i / count, palette[i]);
+}
+grad.addColorStop(1, palette[0]);
+ctx.fillStyle = grad;
+ctx.beginPath();
+ctx.arc(0, 0, coreR, 0, Math.PI * 2);
+ctx.fill();
+} else {
+const step = (Math.PI * 2) / count;
+for (let i = 0; i < count; i++) {
+const startA = baseAngle + i * step;
+const endA = startA + step + 0.03;
+ctx.fillStyle = palette[i];
+ctx.beginPath();
+ctx.moveTo(0, 0);
+ctx.arc(0, 0, coreR, startA, endA);
+ctx.closePath();
+ctx.fill();
+}
+}
+
+ctx.restore();
+}
+
+function draw() {
+ctx.save();
+
+// Light crisp screen shake during NG collision hitstop
+if (shakeTimer > 0) {
+const ratio = shakeTimer / SHAKE_DURATION;
+const mag = 6.5 * ratio;
+const sx = (Math.random() * 2 - 1) * mag;
+const sy = (Math.random() * 2 - 1) * mag;
+ctx.translate(sx, sy);
+}
+
+ctx.clearRect(-12, -12, W + 24, H + 24);
+
+ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+ctx.lineWidth = 1;
+for (let x = W / 4; x < W; x += W / 4) {
+ctx.beginPath();
+ctx.moveTo(x, 0);
+ctx.lineTo(x, H);
+ctx.stroke();
+}
+
+ctx.save();
+ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
+ctx.setLineDash([5, 6]);
+ctx.beginPath();
+ctx.moveTo(24, H - 72);
+ctx.lineTo(W - 24, H - 72);
+ctx.stroke();
+ctx.restore();
+
+rings.forEach(rg => {
+const t = 1 - rg.life / rg.maxLife;
+const curR = rg.r + (rg.maxR - rg.r) * t;
+ctx.save();
+ctx.strokeStyle = rg.color;
+ctx.globalAlpha = Math.max(0, 1 - t) * 0.78;
+ctx.lineWidth = 2.5;
+ctx.beginPath();
+ctx.arc(rg.x, rg.y, curR, 0, Math.PI * 2);
+ctx.stroke();
+ctx.restore();
+});
+
+items.forEach(drawShape);
+
+drawPlayer();
+
+particles.forEach(p => {
+ctx.save();
+ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+ctx.fillStyle = p.color;
+ctx.beginPath();
+ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+ctx.fill();
+ctx.restore();
+});
+
+floatingTexts.forEach(ft => {
+ctx.save();
+ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+ctx.font = '900 15px -apple-system, BlinkMacSystemFont, sans-serif';
+ctx.textAlign = 'center';
+ctx.fillStyle = ft.color;
+ctx.fillText(ft.text, ft.x, ft.y);
+ctx.restore();
+});
+
+ctx.restore();
+}
+
+function loop(now) {
+const dt = Math.min(0.05, (now - lastTime) / 1000);
+lastTime = now;
+update(dt);
+draw();
+requestAnimationFrame(loop);
+}
+
+window.addEventListener('resize', resize);
+resize();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
