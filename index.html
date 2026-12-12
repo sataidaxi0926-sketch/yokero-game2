@@ -62,6 +62,32 @@ touch-action: none;
 box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
 }
 
+/* Combo Milestone Border Flash */
+.milestone-flash {
+position: absolute;
+inset: 0;
+pointer-events: none;
+z-index: 14;
+opacity: 0;
+border: 3px solid rgba(56, 189, 248, 0.85);
+box-shadow: inset 0 0 36px rgba(56, 189, 248, 0.45);
+transition: opacity 0.12s ease;
+}
+
+.milestone-flash.show {
+opacity: 1;
+}
+
+.milestone-flash.gold {
+border-color: rgba(251, 191, 36, 0.9);
+box-shadow: inset 0 0 42px rgba(251, 191, 36, 0.5);
+}
+
+.milestone-flash.rainbow {
+border-color: rgba(244, 114, 182, 0.95);
+box-shadow: inset 0 0 48px rgba(168, 85, 247, 0.55), inset 0 0 24px rgba(56, 189, 248, 0.5);
+}
+
 canvas {
 display: block;
 width: 100%;
@@ -116,6 +142,18 @@ font-variant-numeric: tabular-nums;
 margin-top: 2px;
 line-height: 1.1;
 white-space: nowrap;
+display: inline-block;
+transform-origin: left center;
+}
+
+@keyframes hudScorePop {
+0% { transform: scale(1); color: #ffffff; }
+40% { transform: scale(1.18); color: #4ef2b8; }
+100% { transform: scale(1); color: #f3f6fc; }
+}
+
+.stat-value.score-pop {
+animation: hudScorePop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .stat-card.combo-card {
@@ -258,6 +296,27 @@ font-size: 14px;
 font-weight: 800;
 color: #fff;
 line-height: 1.25;
+}
+
+/* In-Game Real-Time NEW BEST Toast Pill */
+.ingame-best-toast {
+align-self: center;
+background: linear-gradient(135deg, rgba(251, 191, 36, 0.92), rgba(245, 158, 11, 0.92));
+color: #160d00;
+font-size: 11px;
+font-weight: 900;
+letter-spacing: 0.08em;
+padding: 4px 12px;
+border-radius: 999px;
+box-shadow: 0 4px 18px rgba(251, 191, 36, 0.45);
+opacity: 0;
+transform: translateY(-6px) scale(0.9);
+transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ingame-best-toast.show {
+opacity: 1;
+transform: translateY(0) scale(1);
 }
 
 /* Center Wave Transition Card */
@@ -452,6 +511,49 @@ font-size: 28px;
 font-weight: 900;
 letter-spacing: 0.06em;
 margin-bottom: 10px;
+}
+
+/* Score Rank Pill (Result Overlay Only) */
+.rank-badge {
+position: relative;
+z-index: 26;
+display: inline-flex;
+align-items: center;
+gap: 6px;
+padding: 5px 14px;
+border-radius: 999px;
+font-size: 12px;
+font-weight: 900;
+letter-spacing: 0.06em;
+margin-bottom: 10px;
+background: rgba(56, 189, 248, 0.14);
+border: 1px solid rgba(56, 189, 248, 0.45);
+color: #7dd3fc;
+}
+
+.rank-badge.rank-b {
+background: rgba(46, 230, 166, 0.14);
+border-color: rgba(46, 230, 166, 0.45);
+color: #4ef2b8;
+}
+
+.rank-badge.rank-a {
+background: rgba(168, 85, 247, 0.18);
+border-color: rgba(192, 132, 252, 0.55);
+color: #e9d5ff;
+}
+
+.rank-badge.rank-s {
+background: rgba(251, 191, 36, 0.2);
+border-color: rgba(251, 191, 36, 0.7);
+color: #fde047;
+}
+
+.rank-badge.rank-sss {
+background: linear-gradient(135deg, rgba(251, 191, 36, 0.3), rgba(244, 114, 182, 0.28), rgba(56, 189, 248, 0.28));
+border-color: rgba(253, 224, 71, 0.85);
+color: #ffffff;
+box-shadow: 0 0 18px rgba(251, 191, 36, 0.35);
 }
 
 /* Explicit Game Over Reason Card */
@@ -709,6 +811,7 @@ color: var(--text);
 <body>
 <div class="app-shell">
 <div class="game-wrapper" id="gameWrapper">
+<div class="milestone-flash" id="milestoneFlash"></div>
 <canvas id="gameCanvas"></canvas>
 
 <!-- HUD -->
@@ -751,6 +854,9 @@ color: var(--text);
 <div class="rule-line">青い図形は避けろ</div>
 </div>
 </div>
+
+<!-- In-Game Real-Time Best Record Notification -->
+<div class="ingame-best-toast" id="ingameBestToast">★ NEW BEST! ★</div>
 </div>
 
 <!-- Wave Transition Center Card -->
@@ -786,6 +892,7 @@ color: var(--text);
 <div class="overlay hidden" id="resultOverlay">
 <div class="confetti-layer" id="confettiLayer"></div>
 <div class="result-title">GAME OVER</div>
+<div class="rank-badge" id="resRankBadge">RANK C｜見習い</div>
 <div class="reason-box" id="reasonBox">
 <div class="reason-main" id="reasonMain">NG図形に接触！</div>
 <div class="reason-detail" id="reasonDetail">「青い図形は避けろ」に接触</div>
@@ -833,6 +940,7 @@ color: var(--text);
 <script>
 (() => {
 const wrapper = document.getElementById('gameWrapper');
+const milestoneFlash = document.getElementById('milestoneFlash');
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
 
@@ -846,6 +954,7 @@ const energyPct = document.getElementById('energyPct');
 const energyFill = document.getElementById('energyFill');
 const rulePanel = document.getElementById('rule-panel');
 const ruleLines = document.getElementById('ruleLines');
+const ingameBestToast = document.getElementById('ingameBestToast');
 
 const waveBanner = document.getElementById('waveBanner');
 const waveBannerTitle = document.getElementById('waveBannerTitle');
@@ -855,6 +964,7 @@ const waveTimerFill = document.getElementById('waveTimerFill');
 const startOverlay = document.getElementById('startOverlay');
 const resultOverlay = document.getElementById('resultOverlay');
 const confettiLayer = document.getElementById('confettiLayer');
+const resRankBadge = document.getElementById('resRankBadge');
 const reasonBox = document.getElementById('reasonBox');
 const reasonMain = document.getElementById('reasonMain');
 const reasonDetail = document.getElementById('reasonDetail');
@@ -873,6 +983,14 @@ const shareInstaBtn = document.getElementById('shareInstaBtn');
 const shareCopyBtn = document.getElementById('shareCopyBtn');
 const shareToast = document.getElementById('shareToast');
 
+function getScoreRank(s) {
+if (s >= 20000) return { label: 'RANK SSS｜人間卒業', cls: 'rank-sss' };
+if (s >= 10000) return { label: 'RANK S｜覚醒', cls: 'rank-s' };
+if (s >= 5000) return { label: 'RANK A｜判断の達人', cls: 'rank-a' };
+if (s >= 2000) return { label: 'RANK B｜反射神経◎', cls: 'rank-b' };
+return { label: 'RANK C｜見習い', cls: '' };
+}
+
 let toastTimer = null;
 function showShareToast(msg) {
 shareToast.textContent = msg;
@@ -881,6 +999,29 @@ if (toastTimer) clearTimeout(toastTimer);
 toastTimer = setTimeout(() => {
 shareToast.classList.remove('show');
 }, 2600);
+}
+
+let milestoneFlashTimer = null;
+function triggerMilestoneFlash(comboCount) {
+milestoneFlash.className = 'milestone-flash show';
+if (comboCount >= 30) {
+milestoneFlash.classList.add('rainbow');
+} else if (comboCount >= 20) {
+milestoneFlash.classList.add('gold');
+}
+if (milestoneFlashTimer) clearTimeout(milestoneFlashTimer);
+milestoneFlashTimer = setTimeout(() => {
+milestoneFlash.className = 'milestone-flash';
+}, 260);
+}
+
+let ingameBestTimer = null;
+function showIngameBestNotification() {
+ingameBestToast.classList.add('show');
+if (ingameBestTimer) clearTimeout(ingameBestTimer);
+ingameBestTimer = setTimeout(() => {
+ingameBestToast.classList.remove('show');
+}, 2000);
 }
 
 // Helper to attach reliable mobile + desktop button handlers without double-firing
@@ -922,7 +1063,7 @@ playTone(523.25, 0.12, 'sine', 0.12, 0);
 }
 });
 
-function playTone(freq, duration, type = 'sine', gainPeak = 0.15, delay = 0, slideTo = null) {
+function playTone(freq, duration, type = 'sine', gainPeak = 0.15, delay = 0, slideTo = null, filterCutoff = 2200) {
 if (muted) return;
 ensureAudio();
 if (!audioCtx) return;
@@ -940,10 +1081,10 @@ osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
 }
 
 filter.type = 'lowpass';
-filter.frequency.setValueAtTime(1850, now);
+filter.frequency.setValueAtTime(filterCutoff, now);
 
 gain.gain.setValueAtTime(0.0001, now);
-gain.gain.linearRampToValueAtTime(gainPeak, now + 0.015);
+gain.gain.linearRampToValueAtTime(gainPeak, now + 0.012);
 gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
 osc.connect(filter);
@@ -964,17 +1105,40 @@ playTone(f * 2, 0.18, 'sine', 0.04, i * 0.045);
 });
 }
 
+// Dopamine-Boosted SAFE Pickup Sound (Punchy sub-kick + ascending scale + shimmering harmonic bells)
 function playSafeSound(comboCount) {
-const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
+const scale = [
+523.25, 587.33, 659.25, 783.99, 880.0,
+1046.5, 1174.66, 1318.51, 1567.98, 1760.0, 2093.0
+];
 const idx = Math.min(comboCount - 1, scale.length - 1);
 const base = scale[Math.max(0, idx)];
 
-playTone(130.81, 0.14, 'sine', 0.18, 0, 65);
-playTone(base, 0.22, 'sine', 0.16, 0);
-playTone(base * 1.5, 0.24, 'triangle', 0.07, 0.035);
+// 1. Deep punchy sub-bass thump for tactile impact
+playTone(155, 0.14, 'sine', 0.24, 0, 52, 900);
+playTone(98, 0.16, 'triangle', 0.15, 0, 44, 650);
+
+// 2. Crisp core melodic note + rapid grace-note shimmer
+playTone(base, 0.24, 'sine', 0.18, 0, null, 3200);
+playTone(base * 1.25, 0.22, 'triangle', 0.09, 0.024, null, 3400);
+playTone(base * 1.5, 0.26, 'sine', 0.11, 0.048, null, 3800);
+
+// 3. Extra sparkle layers as combo builds
 if (comboCount >= 5) {
-playTone(base * 2, 0.26, 'sine', 0.05, 0.06);
+playTone(base * 2, 0.28, 'sine', 0.075, 0.07, null, 4500);
 }
+if (comboCount >= 10) {
+playTone(base * 2.5, 0.3, 'sine', 0.055, 0.095, null, 5200);
+}
+}
+
+// Celebratory Chime Chord for Combo Milestones (10, 20, 30) & Real-Time New Best
+function playMilestoneChime(isBig = false) {
+const notes = isBig ? [783.99, 987.77, 1174.66, 1567.98, 2093.0] : [659.25, 880.0, 1174.66, 1567.98];
+notes.forEach((f, i) => {
+playTone(f, 0.38, 'sine', 0.11, i * 0.038, null, 4600);
+playTone(f * 1.5, 0.32, 'triangle', 0.045, i * 0.038 + 0.015, null, 4800);
+});
 }
 
 function playWaveSound() {
@@ -992,7 +1156,6 @@ playTone(110, 0.36, 'sine', 0.26, 0.02, 38);
 
 // Celebratory Fanfare Chord for New Best Record
 function playNewBestSound() {
-// Warm sub-bass lift + ascending Fmaj9 -> Cmaj9 celebratory arpeggio
 playTone(130.81, 0.45, 'sine', 0.22, 0.08, 196.0);
 const fanfare = [
 { f: 523.25, d: 0.08, dur: 0.35 },
@@ -1074,12 +1237,14 @@ bestVal.textContent = bestScore.toLocaleString();
 
 let state = 'start'; // 'start' | 'playing' | 'hitstop' | 'gameover'
 let score = 0;
+let displayedScore = 0;
 let wave = 1;
 let combo = 0;
 let maxCombo = 0;
 let energy = 100;
 let waveProgress = 0;
 let waveTarget = 6;
+let surpassedBestInRun = false;
 
 let activeRules = [];
 let freezeTimer = 0;
@@ -1107,7 +1272,8 @@ const player = {
 x: 0,
 y: 635,
 r: 16,
-targetX: 0
+targetX: 0,
+bounce: 0
 };
 
 function getFallSpeed(w) {
@@ -1240,19 +1406,19 @@ comboCard.classList.add('combo-break');
 }
 }
 
-function addParticles(x, y, colorHex, count = 14) {
+function addParticles(x, y, colorHex, count = 16, boostSpeed = 1) {
 for (let i = 0; i < count; i++) {
 const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
-const spd = 70 + Math.random() * 170;
+const spd = (85 + Math.random() * 195) * boostSpeed;
 particles.push({
 x,
 y,
 vx: Math.cos(ang) * spd,
 vy: Math.sin(ang) * spd,
-r: 2.5 + Math.random() * 3,
-color: colorHex,
-life: 0.45 + Math.random() * 0.25,
-maxLife: 0.7
+r: 2.5 + Math.random() * 3.4,
+color: i % 4 === 0 ? '#ffffff' : colorHex,
+life: 0.45 + Math.random() * 0.28,
+maxLife: 0.73
 });
 }
 }
@@ -1268,17 +1434,25 @@ maxLife: 0.75
 });
 }
 
+function triggerScoreHUDPop() {
+scoreVal.classList.remove('score-pop');
+void scoreVal.offsetWidth;
+scoreVal.classList.add('score-pop');
+}
+
 function startGame() {
 ensureAudio();
 playStartSound();
 
 score = 0;
+displayedScore = 0;
 wave = 1;
 combo = 0;
 maxCombo = 0;
 energy = 100;
 waveProgress = 0;
 waveTarget = 6;
+surpassedBestInRun = false;
 items = [];
 particles = [];
 floatingTexts = [];
@@ -1290,6 +1464,7 @@ shakeTimer = 0;
 player.x = W / 2;
 player.targetX = W / 2;
 player.y = H - 125;
+player.bounce = 0;
 
 activeRules = pickRulesForWave(1, []);
 renderRulesUI(activeRules);
@@ -1300,6 +1475,8 @@ waveVal.textContent = '1';
 energyPct.textContent = '100%';
 energyFill.style.width = '100%';
 energyFill.classList.remove('low');
+ingameBestToast.classList.remove('show');
+milestoneFlash.className = 'milestone-flash';
 
 confettiLayer.innerHTML = '';
 resScoreBox.classList.remove('best-highlight');
@@ -1379,6 +1556,14 @@ function finishGameOver(reason = pendingReason) {
 state = 'gameover';
 gameOverTimestamp = performance.now();
 waveBanner.classList.remove('show');
+ingameBestToast.classList.remove('show');
+
+displayedScore = score;
+scoreVal.textContent = score.toLocaleString();
+
+const rankInfo = getScoreRank(score);
+resRankBadge.textContent = rankInfo.label;
+resRankBadge.className = `rank-badge${rankInfo.cls ? ' ' + rankInfo.cls : ''}`;
 
 if (reason.type === 'energy') {
 playHitSound();
@@ -1525,6 +1710,19 @@ let lastTime = performance.now();
 function update(dt) {
 animClock += dt;
 
+// Fast rolling score counter animation
+if (displayedScore < score) {
+const diff = score - displayedScore;
+const step = Math.max(1, Math.ceil(diff * Math.min(1, dt * 24)));
+displayedScore = Math.min(score, displayedScore + step);
+scoreVal.textContent = displayedScore.toLocaleString();
+}
+
+// Player scale bounce decay on SAFE pickup
+if (player.bounce > 0) {
+player.bounce = Math.max(0, player.bounce - dt * 4.5);
+}
+
 if (shakeTimer > 0) {
 shakeTimer = Math.max(0, shakeTimer - dt);
 }
@@ -1613,24 +1811,49 @@ if (combo > maxCombo) maxCombo = combo;
 const mult = 1 + Math.min(combo, 20) * 0.1;
 const gained = Math.round(100 * mult);
 score += gained;
-scoreVal.textContent = score.toLocaleString();
+triggerScoreHUDPop();
+
+// Real-time in-game Best Score surpassed notification
+if (!surpassedBestInRun && bestScore > 0 && score > bestScore) {
+surpassedBestInRun = true;
+showIngameBestNotification();
+playMilestoneChime(true);
+}
 
 const recover = Math.min(16, 11 + Math.min(combo, 10) * 0.4);
 energy = Math.min(100, energy + recover);
 
 playSafeSound(combo);
 updateComboHUD(false);
-addParticles(it.x, it.y, it.color.hex, 12);
+
+// Tactile player bounce + rich glowing particles + double shockwave rings
+player.bounce = 1.0;
+addParticles(it.x, it.y, it.color.hex, 18, 1.15);
 addFloatingText(player.x, player.y - 26, `+${gained}`, combo >= 10 ? '#fbbf24' : '#2ee6a6');
 rings.push({
 x: player.x,
 y: player.y,
 r: player.r,
-maxR: 44,
+maxR: 48,
 color: '#2ee6a6',
 life: 0.28,
 maxLife: 0.28
 });
+rings.push({
+x: player.x,
+y: player.y,
+r: player.r * 0.85,
+maxR: 68,
+color: it.color.hex,
+life: 0.36,
+maxLife: 0.36
+});
+
+// Combo milestone flash & chime at 10, 20, 30
+if (combo === 10 || combo === 20 || combo === 30) {
+triggerMilestoneFlash(combo);
+playMilestoneChime(combo >= 20);
+}
 
 items.splice(i, 1);
 waveProgress++;
@@ -1716,9 +1939,11 @@ const palette = getPlayerComboPalette(combo);
 const count = palette.length;
 const isRainbow = combo >= 30;
 const baseAngle = isRainbow ? animClock * 1.4 : -Math.PI / 2;
+const scale = 1 + Math.sin(player.bounce * Math.PI) * 0.24;
 
 ctx.save();
 ctx.translate(player.x, player.y);
+ctx.scale(scale, scale);
 
 // Clean segmented outer ring without glow/bloom
 const outerR = player.r - 2.2;
